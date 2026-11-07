@@ -19,13 +19,15 @@ class Graph
 private:
     vector<int> e_was_changed;
     vector<vector<Edge>> adj;
-    vector<int> vertex_list;
+    vector<pV> vertex_list;
     bool directed;
 
     int get_id(int num);
+    int get_V_list_index(int num);
     void change_weight(int first, int second, int new_weight);
     void add_one_edge(int first, int second, int _weight);
     void sort_edges(int ii);
+    void sort_vertex();
 public:
     Graph();
     Graph(string link);
