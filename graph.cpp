@@ -41,7 +41,8 @@ Graph::Graph(string link)
     vertex_list.resize(x);
     for (int i = 0; i < x; i++)
     {
-        vertex_list[i] = i + 1;
+        vertex_list[i].num = i + 1;
+        vertex_list[i].id = i;
     }
     string line;
     getline(file, line);
@@ -58,15 +59,20 @@ Graph::Graph(string link)
             Edge _Edge {to, weight};
             adj[i].push_back(_Edge);
         }
+        sort_edges(i + 1);
     }
+    file.close();
 }
 
 bool Graph::is_vertex(int num)
 {
-    auto v = find(vertex_list.begin(), vertex_list.end(), num);
+    auto v = find_if(vertex_list.begin(), vertex_list.end(), [num](const pV& vertex) {
+        return vertex.num == num;
+    });
+
     if (v == vertex_list.end())
     {
-        cout << "vertex \"" << num << "\" endefined" << endl;
+        cout << "vertex \"" << num << "\" undefined" << endl;
         return false;
     }
     return true;
@@ -117,7 +123,11 @@ void Graph::add_vertex(int num)
         return;
     }
     adj.emplace_back();
-    vertex_list.push_back(num);
+    vertex_list.push_back({num, size() - 1});
+    if (size() != 1 && num < vertex_list[size() - 2].num)
+    {
+        sort_vertex();
+    }
 }
 
 void Graph::add_edge(int first, int second, int _weight)
@@ -181,17 +191,10 @@ void Graph::add_one_edge(int first, int second, int _weight)
     adj[first_vec_id].push_back(e);
     cout << "Edge " << first << " -> " << second << " : ";
     cout << "Was created. Weight=" << _weight << endl;
-    e_was_changed.push_back(first);
-}
-
-void Graph::sort_edges(int ii)
-{
-    int ii_vec_id = get_id(ii);
-    sort(adj[ii_vec_id].begin(), adj[ii_vec_id].end(),
-        [](const Edge& a, const Edge& b)
-        {
-            return a.to < b.to;
-        });
+    if (adj[first_vec_id].size() != 1 && e.to < adj[first_vec_id][adj[first_vec_id].size() - 2].to)
+    {
+        sort_edges(first);
+    }
 }
 
 void Graph::list_of_edges(int num)
@@ -212,7 +215,7 @@ void Graph::list_of_edges()
     int n = size();
     for (int i = 0; i < n; i++)
     {
-        list_of_edges(vertex_list[i]);
+        list_of_edges(vertex_list[i].num);
     }
 }
 
@@ -222,7 +225,7 @@ void Graph::list_of_vertex()
     cout << "List of vertex:";
     for (int i = 0; i < n; i++)
     {
-        cout << " " << vertex_list[i];
+        cout << " " << vertex_list[i].num;
     }
     cout << endl;
 }
@@ -232,29 +235,37 @@ void Graph::delete_vertex(int num)
     if (!is_vertex(num)) return;
 
     int v_id = get_id(num);
+    int vl_id = get_V_list_index(num);
     int n = adj[v_id].size();
     for (int i = 0; i < n; i++)
     {
         delete_edge(adj[v_id][i].to , num);
     }
+
+    // пробег по всем рёбрам
     if (directed)
     {
         int adj_size = size();
         for (int i = 0; i < adj_size; i++)
         {
-            int v_size = adj[i].size();
-            for (int j = 0; j < v_size; j++)
+            auto it = std::lower_bound(adj[i].begin(), adj[i].end(), num, 
+            [](const Edge& edge, int target) {
+                return edge.to < target;
+            });
+
+            if (it != adj[i].end() && it->to == num) 
             {
-                if (adj[i][j].to == num) delete_edge(vertex_list[i] , num);
+                delete_edge(vertex_list[i].num, num);
             }
         } 
     }
-    vertex_list.erase(vertex_list.begin() + v_id);
+    vertex_list.erase(vertex_list.begin() + vl_id);
     adj.erase(adj.begin() + v_id);
 }
 // когда удаляем вершину, надо подчистить связанные с ней ребра у других вершин
 // upd 1 : когда граф неориентированный то нормально, цикл в delete_vertex убирает рёбра. Осталось решить это в случае с ориентированным графом
 // upd 2 : вроде сделал перебором, подругому впадлу думать
+// upd 3 : переделка в бинарный поиск
 
 void Graph::delete_edge(int first, int second)
 {
@@ -292,7 +303,39 @@ void Graph::delete_edge(int first, int second)
 
 int Graph::get_id(int num)
 {
-    auto num_v = find(vertex_list.begin(), vertex_list.end(), num);
-    int num_vec_id = distance(vertex_list.begin(), num_v);
-    return num_vec_id;
+    if (is_vertex(num)) return;
+
+    auto num_v = find_if(vertex_list.begin(), vertex_list.end(), [num](const pV& vertex) {
+        return vertex.num == num;
+    });
+
+    return num_v->id;
+}
+
+void Graph::sort_vertex()
+{
+    sort(vertex_list.begin(), vertex_list.end(), [](const pV& a, const pV& b) {
+        return a.num < b.num;
+    });
+}
+
+void Graph::sort_edges(int ii)
+{
+    int ii_vec_id = get_id(ii);
+    sort(adj[ii_vec_id].begin(), adj[ii_vec_id].end(),
+        [](const Edge& a, const Edge& b)
+        {
+            return a.to < b.to;
+        });
+}
+
+int Graph::get_V_list_index(int num)
+{
+    if (is_vertex(num)) return;
+
+    auto num_v = find_if(vertex_list.begin(), vertex_list.end(), [num](const pV& vertex) {
+        return vertex.num == num;
+    });
+
+    return distance(vertex_list.begin(), num_v);
 }

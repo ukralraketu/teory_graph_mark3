@@ -9,6 +9,11 @@ struct Edge
     int weight;
 };
 
+struct pV {
+    int num;
+    int id;
+};
+
 class Graph
 {
 private:
