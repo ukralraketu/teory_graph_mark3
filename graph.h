@@ -39,7 +39,7 @@ public:
     ~Graph() = default;
 
     int size() const { return adj.size(); };
-    bool is_directed() { return directed; };
+    bool is_directed() const { return directed; };
     bool is_vertex(int num) const;
     bool is_edge(int first, int second);
 

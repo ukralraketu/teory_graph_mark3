@@ -46,3 +46,7 @@ void show_list_of_vertex(const Graph& G);
 void show_list_of_edges(const Graph& G, int num); // нет в задании
 
 void show_connectivity(const Graph& G);
+
+std::vector<std::vector<int>> weak_connected_components(const Graph& G);
+std::vector<std::vector<int>> strong_connected_components(const Graph& G);
+void show_components(std::vector<std::vector<int>>& components);
