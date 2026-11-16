@@ -1,21 +1,9 @@
-#include <sstream>
+﻿#include <sstream>
 #include <string>
 #include <vector>
 
 class Graph;
-
-//struct Edge
-//{
-//    int to;
-//    int weight;
-//};
-//
-//struct Edge_F
-//{
-//    int from;
-//    int to;
-//    int weight;
-//};
+struct Edge_F;
 
 enum class UserCommands {
     new_empty_graph
@@ -28,6 +16,9 @@ enum class UserCommands {
     , list_all_edge
     , list_locale_edge  // нет в задании
     , connected_components
+    , shortest_path
+    , distance_to_all
+    , mst
 
     , exit
     , unknown
@@ -36,8 +27,6 @@ enum class UserCommands {
 std::stringstream get_user_input();
 
 UserCommands resolveCommand(const std::string& cmdStr);
-
-/*std::vector<std::vector<int>> get_sv_elem()*/;
 
 std::vector<std::vector<int>> connected_components(const Graph& G);
 
@@ -50,3 +39,17 @@ void show_connectivity(const Graph& G);
 std::vector<std::vector<int>> weak_connected_components(const Graph& G);
 std::vector<std::vector<int>> strong_connected_components(const Graph& G);
 void show_components(std::vector<std::vector<int>>& components);
+
+struct PathResult
+{
+    std::vector<int> path;
+    long long distance;
+};
+
+PathResult shortest_path(const Graph& G, int start, int finish);
+std::vector<std::pair<int, long long>> dijkstra_distances(const Graph& G, int start);
+void shortest_path_handler(const Graph& G, int start, int finish);
+void vertex_to_all_handler(const Graph& G, int start);
+
+std::vector<Edge_F> prim(const Graph& G);
+void show_mst(const Graph& G);

@@ -1,9 +1,11 @@
-#include <iostream>
+﻿#include <iostream>
 #include <Windows.h>
 #include <string>
 #include <sstream>
 #include <queue>
 #include <algorithm>
+#include <limits>
+#include <functional>
 
 #include "func.h"
 #include "graph.h"
@@ -29,6 +31,9 @@ UserCommands resolveCommand(const std::string& cmdStr) {
     if (cmdStr == "list_all_edge")   return UserCommands::list_all_edge;
     if (cmdStr == "list_locale_edge") return UserCommands::list_locale_edge;
     if (cmdStr == "connected_components") return UserCommands::connected_components;
+    if (cmdStr == "shortest_path") return UserCommands::shortest_path;
+    if (cmdStr == "distance_to_all") return UserCommands::distance_to_all;
+    if (cmdStr == "mst") return UserCommands::mst;
     
     if (cmdStr == "exit") return UserCommands::exit;
     return UserCommands::unknown;
@@ -152,7 +157,7 @@ void show_connectivity(const Graph& G)
 {
     if (G.size() == 0)
     {
-        cout << "Граф Пустой" << endl;
+        cout << "Граф пустой" << endl;
         return;
     }
 
@@ -345,4 +350,306 @@ vector<vector<int>> strong_connected_components(const Graph& G)
     }
 
     return components;
+}
+
+PathResult shortest_path(const Graph& G, int start, int finish)
+{
+    const long long INF = 1e18;
+
+    int n = G.size();
+
+    PathResult result;
+    result.distance = INF;
+
+    if (!G.is_vertex(start) || !G.is_vertex(finish))
+        return result;
+
+    vector<long long> dist(n, INF);
+    vector<int> parent(n, -1);
+
+    using P = pair<long long, int>;
+    priority_queue<P, vector<P>, greater<P>> pq;
+
+    int start_id = G.get_id(start);
+    int finish_id = G.get_id(finish);
+
+    dist[start_id] = 0;
+    pq.push({ 0, start_id });
+
+    while (!pq.empty())
+    {
+        pair<long long, int> current = pq.top();
+
+        long long current_dist = current.first;
+        int current_id = current.second;
+
+        pq.pop();
+
+        if (current_dist != dist[current_id])
+            continue;
+
+        if (current_id == finish_id)
+            break;
+
+        int current_num = G.get_vertex_list()[current_id].num;
+
+        for (const Edge& e : G.list_of_edge(current_num))
+        {
+            int next_id = G.get_id(e.to);
+
+            long long new_dist = current_dist + e.weight;
+
+            if (new_dist < dist[next_id])
+            {
+                dist[next_id] = new_dist;
+                parent[next_id] = current_id;
+
+                pq.push({ new_dist, next_id });
+            }
+        }
+    }
+
+    if (dist[finish_id] == INF)
+        return result;
+
+    result.distance = dist[finish_id];
+
+    // Восстанавливаем путь от finish до start
+    int current = finish_id;
+
+    while (current != -1)
+    {
+        result.path.push_back(
+            G.get_vertex_list()[current].num
+        );
+
+        current = parent[current];
+    }
+
+    reverse(result.path.begin(), result.path.end());
+
+    return result;
+}
+
+vector<pair<int, long long>> dijkstra_distances(const Graph& G, int start)
+{
+    const long long INF = 1e18;
+
+    int n = G.size();
+
+    vector<pair<int, long long>> result;
+
+    if (!G.is_vertex(start))
+        return result;
+
+    vector<long long> dist(n, INF);
+
+    using P = pair<long long, int>;
+    priority_queue<P, vector<P>, greater<P>> pq;
+
+    int start_id = G.get_id(start);
+
+    dist[start_id] = 0;
+    pq.push({ 0, start_id });
+
+    while (!pq.empty())
+    {
+        pair<long long, int> current = pq.top();
+
+        long long current_dist = current.first;
+        int current_id = current.second;
+
+        pq.pop();
+
+        if (current_dist != dist[current_id])
+            continue;
+
+        int current_num = G.get_vertex_list()[current_id].num;
+
+        for (const Edge& e : G.list_of_edge(current_num))
+        {
+            int next_id = G.get_id(e.to);
+
+            long long new_dist = current_dist + e.weight;
+
+            if (new_dist < dist[next_id])
+            {
+                dist[next_id] = new_dist;
+                pq.push({ new_dist, next_id });
+            }
+        }
+    }
+
+    for (const pV& v : G.get_vertex_list())
+    {
+        result.push_back({ v.num, dist[v.id] });
+    }
+
+    return result;
+}
+
+void shortest_path_handler(const Graph& G, int start, int finish)
+{
+    PathResult result = shortest_path(G, start, finish);
+
+    if (result.distance == 1e18)
+    {
+        cout << "Path doesn't exist" << endl;
+        cout << "Distance: +Infinity" << endl;
+    }
+    else
+    {
+        cout << "Path: ";
+
+        for (int i = 0; i < result.path.size(); i++)
+        {
+            cout << result.path[i];
+
+            if (i + 1 < result.path.size())
+                cout << " -> ";
+        }
+
+        cout << endl;
+        cout << "Distance: " << result.distance << endl;
+    }
+}
+
+void vertex_to_all_handler(const Graph& G, int start)
+{
+    auto distances = dijkstra_distances(G, start);
+
+    cout << "Distances from vertex " << start << " :" << endl;
+
+    for (int i = 0; i < distances.size(); i++)
+    {
+        cout << "(" << start << "-" << distances[i].first << ")=";
+
+        if (distances[i].second == 1e18)
+            cout << "+Infinity";
+        else
+            cout << distances[i].second;
+
+        if (i + 1 < distances.size())
+            cout << " ; ";
+    }
+
+    cout << endl;
+}
+
+
+vector<Edge_F> prim(const Graph& G)
+{
+    vector<Edge_F> mst;
+    int n = G.size();
+
+    if (n == 0) return mst;
+
+    vector<vector<pair<int, int>>> adj(n);
+
+    // Создаём неориентированный граф
+    for (const Edge_F& e : G.list_of_edge())
+    {
+        int u = G.get_id(e.from);
+        int v = G.get_id(e.to);
+
+        if (u == -1 || v == -1) continue;
+
+        adj[u].push_back({ v, e.weight });
+        adj[v].push_back({ u, e.weight });
+    }
+
+    vector<int> num_by_id(n);
+
+    for (const pV& v : G.get_vertex_list())
+    {
+        num_by_id[v.id] = v.num;
+    }
+
+    vector<bool> used(n, false);
+
+    struct Candidate
+    {
+        int from;
+        int to;
+        int weight;
+    };
+
+    struct Compare
+    {
+        bool operator()(const Candidate& a, const Candidate& b) const
+        {
+            return a.weight > b.weight;
+        }
+    };
+
+    priority_queue<Candidate, vector<Candidate>, Compare> pq;
+
+    used[0] = true;
+
+    for (auto edge : adj[0])
+    {
+        pq.push({ 0, edge.first, edge.second });
+    }
+
+    while (!pq.empty() && mst.size() < n - 1)
+    {
+        Candidate e = pq.top();
+        pq.pop();
+
+        if (used[e.to]) continue;
+
+        used[e.to] = true;
+
+        mst.push_back({
+            num_by_id[e.from],
+            num_by_id[e.to],
+            e.weight
+            });
+
+        for (auto edge : adj[e.to])
+        {
+            if (!used[edge.first])
+            {
+                pq.push({
+                    e.to,
+                    edge.first,
+                    edge.second
+                    });
+            }
+        }
+    }
+
+    return mst;
+}
+
+
+void show_mst(const Graph& G)
+{
+    vector<Edge_F> mst = prim(G);
+
+    if (G.size() == 0)
+    {
+        cout << "Граф пустой." << endl;
+        return;
+    }
+
+    if (mst.size() != G.size() - 1)
+    {
+        cout << "Граф несвязный" << endl;
+        return;
+    }
+
+    int total_weight = 0;
+
+    cout << "Минимальное остовное дерево:" << endl;
+
+    for (const Edge_F& e : mst)
+    {
+        cout << e.from << " -- " << e.to
+            << " : " << e.weight << endl;
+
+        total_weight += e.weight;
+    }
+
+    cout << "Итоговый вес: " << total_weight << endl;
 }
